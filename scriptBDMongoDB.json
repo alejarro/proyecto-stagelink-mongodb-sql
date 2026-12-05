@@ -1,0 +1,425 @@
+use("stagelink_db");
+
+db.eventos_catalogo.drop();
+db.artistas_portafolio.drop();
+db.incidencias_operativas.drop();
+
+// 1. Creación de colección eventos_catalogo
+db.createCollection("eventos_catalogo", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      title: "Validación de esquema para eventos_catalogo",
+      required: [
+        "id_evento_sql",
+        "nombre_evento",
+        "tipo_evento",
+        "estado",
+        "recinto",
+        "zonas"
+      ],
+      properties: {
+        id_evento_sql: {
+          bsonType: "int",
+          minimum: 1,
+          description: "Identificador de referencia con la tabla EVENTO en SQL Server."
+        },
+        nombre_evento: {
+          bsonType: "string",
+          minLength: 3,
+          maxLength: 100,
+          description: "Título oficial del espectáculo."
+        },
+        descripcion: {
+          bsonType: "string"
+        },
+        tipo_evento: {
+          enum: ["Concierto", "Festival", "Obra de Teatro", "Exposición"],
+          description: "Categoría permitida del evento."
+        },
+        estado: {
+          enum: ["Programado", "En Curso", "Cancelado", "Finalizado"],
+          description: "Estado operativo actual del evento."
+        },
+        fecha_inicio: {
+          bsonType: "date"
+        },
+        fecha_fin: {
+          bsonType: "date"
+        },
+        recinto: {
+          bsonType: "object",
+          required: ["nombre", "direccion", "aforo_total"],
+          properties: {
+            id_recinto_sql: { bsonType: "int", minimum: 1 },
+            nombre: { bsonType: "string" },
+            direccion: { bsonType: "string" },
+            aforo_total: { bsonType: "int", minimum: 1 }
+          }
+        },
+        zonas: {
+          bsonType: "array",
+          minItems: 1,
+          items: {
+            bsonType: "object",
+            required: ["id_zona_sql", "nombre", "precio", "disponibles", "agotada"],
+            properties: {
+              id_zona_sql: { bsonType: "int", minimum: 1 },
+              nombre: { bsonType: "string" },
+              precio: {
+                bsonType: ["double", "decimal", "int"],
+                minimum: 0
+              },
+              disponibles: { bsonType: "int", minimum: 0 },
+              agotada: { bsonType: "bool" }
+            }
+          }
+        },
+        cronograma_presentaciones: {
+          bsonType: "array",
+          items: {
+            bsonType: "object",
+            required: [
+              "artista_ref_id",
+              "nombre_artistico",
+              "escenario",
+              "hora_inicio",
+              "hora_fin"
+            ],
+            properties: {
+              artista_ref_id: {
+                bsonType: "objectId",
+                description: "Referencia al documento en artistas_portafolio."
+              },
+              nombre_artistico: { bsonType: "string" },
+              genero_musical: { bsonType: "string" },
+              escenario: { bsonType: "string" },
+              hora_soundcheck: { bsonType: "date" },
+              hora_inicio: { bsonType: "date" },
+              hora_fin: { bsonType: "date" }
+            }
+          }
+        }
+      }
+    }
+  },
+  validationLevel: "strict",
+  validationAction: "error"
+});
+
+// 2. Creación de colección artistas_portafolio
+db.createCollection("artistas_portafolio", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      title: "Validación de esquema para artistas_portafolio",
+      required: [
+        "id_artista_sql",
+        "nombre_artistico",
+        "generos",
+        "contacto_representante",
+        "rider_tecnico"
+      ],
+      properties: {
+        id_artista_sql: {
+          bsonType: "int",
+          minimum: 1,
+          description: "Identificador de referencia con la tabla ARTISTA en SQL Server."
+        },
+        nombre_artistico: {
+          bsonType: "string",
+          minLength: 2,
+          maxLength: 50,
+          description: "Nombre de la agrupación o solista."
+        },
+        tipo_artista: {
+          enum: ["Solista", "Agrupación", "DJ", "Colectivo"],
+          description: "Formato artístico del participante."
+        },
+        generos: {
+          bsonType: "array",
+          minItems: 1,
+          items: { bsonType: "string" },
+          description: "Lista de géneros musicales que interpreta."
+        },
+        contacto_representante: {
+          bsonType: "object",
+          required: ["nombre", "telefono", "correo"],
+          properties: {
+            nombre: { bsonType: "string" },
+            telefono: { bsonType: "string", minLength: 7 },
+            correo: {
+              bsonType: "string",
+              pattern: "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
+            }
+          }
+        },
+        rider_tecnico: {
+          bsonType: "object",
+          required: ["requiere_backline"],
+          properties: {
+            canales_consola: { bsonType: "int", minimum: 1 },
+            equipos_propios: {
+              bsonType: "array",
+              items: { bsonType: "string" }
+            },
+            requiere_backline: { bsonType: "bool" },
+            observaciones_escenario: { bsonType: "string" }
+          }
+        },
+        eventos_participados_ids: {
+          bsonType: "array",
+          items: {
+            bsonType: "objectId",
+            description: "Referencias hacia documentos de la colección eventos_catalogo."
+          }
+        }
+      }
+    }
+  },
+  validationLevel: "strict",
+  validationAction: "error"
+});
+
+// 3. Creación de colección incidencias_operativas
+db.createCollection("incidencias_operativas", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      title: "Validación de esquema para incidencias_operativas",
+      required: [
+        "id_incidencia_sql",
+        "evento_ref_id",
+        "id_personal_sql",
+        "tipo_incidencia",
+        "estado_actual",
+        "historial_seguimiento"
+      ],
+      properties: {
+        id_incidencia_sql: {
+          bsonType: "int",
+          minimum: 1,
+          description: "Identificador de referencia con la tabla INCIDENCIA en SQL Server."
+        },
+        evento_ref_id: {
+          bsonType: "objectId",
+          description: "Referencia directa al documento del evento en eventos_catalogo."
+        },
+        id_personal_sql: {
+          bsonType: "int",
+          minimum: 1,
+          description: "Referencia a la tabla PERSONAL en SQL Server."
+        },
+        tipo_incidencia: {
+          bsonType: "string",
+          minLength: 3,
+          maxLength: 100,
+          description: "Categoría del imprevisto operativo."
+        },
+        ubicacion_exacta: {
+          bsonType: "string"
+        },
+        estado_actual: {
+          enum: ["Pendiente", "En Proceso", "Resuelto"],
+          description: "Estado vigente de atención de la incidencia."
+        },
+        historial_seguimiento: {
+          bsonType: "array",
+          minItems: 1,
+          items: {
+            bsonType: "object",
+            required: ["estado", "hora", "observacion"],
+            properties: {
+              estado: {
+                enum: ["Pendiente", "En Proceso", "Resuelto"]
+              },
+              hora: { bsonType: "date" },
+              observacion: {
+                bsonType: "string",
+                minLength: 5
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  validationLevel: "strict",
+  validationAction: "error"
+});
+
+// 4. Carga de datos
+const artista1Id = new ObjectId();
+const artista2Id = new ObjectId();
+const evento1Id = new ObjectId();
+const evento2Id = new ObjectId();
+
+db.artistas_portafolio.insertMany([
+  {
+    _id: artista1Id,
+    id_artista_sql: 1,
+    nombre_artistico: "Los Andes Indie",
+    tipo_artista: "Agrupación",
+    generos: ["Indie Rock", "Alternativo"],
+    contacto_representante: {
+      nombre: "Carlos Mendoza",
+      telefono: "987654321",
+      correo: "carlos.mendoza@andesindie.pe"
+    },
+    rider_tecnico: {
+      canales_consola: NumberInt(16),
+      equipos_propios: ["Guitarra Fender Stratocaster", "Pedalera multiefectos"],
+      requiere_backline: true,
+      observaciones_escenario: "Solicita 2 monitores de piso adicionales y tarima de batería."
+    },
+    eventos_participados_ids: [evento1Id]
+  },
+  {
+    _id: artista2Id,
+    id_artista_sql: 2,
+    nombre_artistico: "Valeria Voz",
+    tipo_artista: "Solista",
+    generos: ["Pop", "Acústico"],
+    contacto_representante: {
+      nombre: "Lucía Paredes",
+      telefono: "912345678",
+      correo: "lucia@valeriavoz.com"
+    },
+    rider_tecnico: {
+      canales_consola: NumberInt(6),
+      equipos_propios: ["Guitarra acústica"],
+      requiere_backline: false,
+      observaciones_escenario: "Requiere 2 micrófonos condensadores y atril."
+    },
+    eventos_participados_ids: [evento1Id, evento2Id]
+  }
+]);
+
+db.eventos_catalogo.insertMany([
+  {
+    _id: evento1Id,
+    id_evento_sql: 1,
+    nombre_evento: "Rock en Lima",
+    descripcion: "Encuentro musical con bandas locales y nacionales.",
+    tipo_evento: "Concierto",
+    estado: "Programado",
+    fecha_inicio: new Date("2026-12-20T18:00:00Z"),
+    fecha_fin: new Date("2026-12-20T23:30:00Z"),
+    recinto: {
+      id_recinto_sql: 1,
+      nombre: "Anfiteatro Parque de la Exposición",
+      direccion: "Av. 9 de Diciembre 125, Lima",
+      aforo_total: NumberInt(2500)
+    },
+    zonas: [
+      {
+        id_zona_sql: 1,
+        nombre: "VIP",
+        precio: NumberDecimal("180.00"),
+        disponibles: NumberInt(120),
+        agotada: false
+      },
+      {
+        id_zona_sql: 2,
+        nombre: "General",
+        precio: NumberDecimal("90.00"),
+        disponibles: NumberInt(0),
+        agotada: true
+      }
+    ],
+    cronograma_presentaciones: [
+      {
+        artista_ref_id: artista2Id,
+        nombre_artistico: "Valeria Voz",
+        genero_musical: "Pop",
+        escenario: "Escenario Principal",
+        hora_soundcheck: new Date("2026-12-20T16:30:00Z"),
+        hora_inicio: new Date("2026-12-20T18:30:00Z"),
+        hora_fin: new Date("2026-12-20T19:30:00Z")
+      },
+      {
+        artista_ref_id: artista1Id,
+        nombre_artistico: "Los Andes Indie",
+        genero_musical: "Indie Rock",
+        escenario: "Escenario Principal",
+        hora_soundcheck: new Date("2026-12-20T17:15:00Z"),
+        hora_inicio: new Date("2026-12-20T20:00:00Z"),
+        hora_fin: new Date("2026-12-20T21:30:00Z")
+      }
+    ]
+  },
+  {
+    _id: evento2Id,
+    id_evento_sql: 2,
+    nombre_evento: "Festival de Salsa",
+    descripcion: "Festival cultural de música tropical y urbana.",
+    tipo_evento: "Festival",
+    estado: "En Curso",
+    fecha_inicio: new Date("2026-12-27T16:00:00Z"),
+    fecha_fin: new Date("2026-12-27T23:59:00Z"),
+    recinto: {
+      id_recinto_sql: 2,
+      nombre: "Arena de Lima",
+      direccion: "Av. Elmer Faucett s/n, San Miguel",
+      aforo_total: NumberInt(5000)
+    },
+    zonas: [
+      {
+        id_zona_sql: 3,
+        nombre: "Preferencial",
+        precio: NumberDecimal("150.00"),
+        disponibles: NumberInt(450),
+        agotada: false
+      }
+    ],
+    cronograma_presentaciones: [
+      {
+        artista_ref_id: artista2Id,
+        nombre_artistico: "Valeria Voz",
+        genero_musical: "Pop",
+        escenario: "Stage Norte",
+        hora_soundcheck: new Date("2026-12-27T14:30:00Z"),
+        hora_inicio: new Date("2026-12-27T17:00:00Z"),
+        hora_fin: new Date("2026-12-27T18:00:00Z")
+      }
+    ]
+  }
+]);
+
+db.incidencias_operativas.insertMany([
+  {
+    id_incidencia_sql: 1,
+    evento_ref_id: evento1Id,
+    id_personal_sql: 1,
+    tipo_incidencia: "Fallo de sonido",
+    ubicacion_exacta: "Escenario Principal - Lado izquierdo",
+    estado_actual: "Pendiente",
+    historial_seguimiento: [
+      {
+        estado: "Pendiente",
+        hora: new Date("2026-12-20T18:45:00Z"),
+        observacion: "Zumbido en monitor de escenario durante la presentación."
+      }
+    ]
+  },
+  {
+    id_incidencia_sql: 2,
+    evento_ref_id: evento2Id,
+    id_personal_sql: 2,
+    tipo_incidencia: "Control de acceso",
+    ubicacion_exacta: "Puerta 2 - Ingreso Preferencial",
+    estado_actual: "En Proceso",
+    historial_seguimiento: [
+      {
+        estado: "Pendiente",
+        hora: new Date("2026-12-27T17:10:00Z"),
+        observacion: "Fila lenta por validación manual de QR."
+      },
+      {
+        estado: "En Proceso",
+        hora: new Date("2026-12-27T17:20:00Z"),
+        observacion: "Se habilitó un lector adicional y personal de apoyo."
+      }
+    ]
+  }
+]);
