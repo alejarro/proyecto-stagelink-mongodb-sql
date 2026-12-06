@@ -1,0 +1,11 @@
+db.eventos_catalogo.find( 
+{ 
+$or: [ 
+{ "zonas.agotada": true }, 
+{ "zonas.disponibles": { $lt: 50 } } 
+]
+ }, { _id: 0, 
+nombre_evento: 1,
+ estado: 1, zonas: 1 
+} 
+); 
