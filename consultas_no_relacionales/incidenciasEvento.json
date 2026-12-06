@@ -1,0 +1,14 @@
+db.incidencias_operativas.find(
+    {
+        evento_ref_id: eventoConsulta._id,
+        estado_actual: "Pendiente"
+    },
+    {
+        _id: 0,
+        id_incidencia_sql: 1,
+        tipo_incidencia: 1,
+        ubicacion_exacta: 1,
+        estado_actual: 1,
+        historial_seguimiento: 1
+    }
+).pretty();
