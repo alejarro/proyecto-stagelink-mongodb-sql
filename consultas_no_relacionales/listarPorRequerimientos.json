@@ -1,0 +1,31 @@
+db.artistas_portafolio.find(
+  {
+    "generos": "Indie Rock",
+    "rider_tecnico.requiere_backline": false,
+    "rider_tecnico.equipos_propios": { $exists: true, $not: { $size: 0 } }
+  },
+  {
+    "_id": 0,
+    "nombre_artistico": 1,
+    "generos": 1,
+    "contacto_representante.nombre": 1,
+    "contacto_representante.telefono": 1,
+    "contacto_representante.correo": 1,
+    "rider_tecnico.equipos_propios": 1,
+    "rider_tecnico.canales_consola": 1
+  }
+);.
+Consulta 4: Actualización en tiempo real del historial de seguimiento de una incidencia
+db.incidencias_operativas.updateOne(
+  { id_incidencia_sql: 1 },
+  {
+    $set: { estado_actual: "En Proceso" },
+    $push: {
+      historial_seguimiento: {
+        estado: "En Proceso",
+        hora: new Date(),
+        observacion: "Técnico de sonido revisando consola y reemplazando cableado."
+      }
+    }
+  }
+);
