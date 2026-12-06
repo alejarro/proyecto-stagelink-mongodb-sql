@@ -1,0 +1,16 @@
+db.eventos_catalogo.find(
+    { id_evento_sql: 1 },
+    {
+        _id: 0,
+        id_evento_sql: 1,
+        nombre_evento: 1,
+        descripcion: 1,
+        tipo_evento: 1,
+        estado: 1,
+        fecha_inicio: 1,
+        fecha_fin: 1,
+        recinto: 1,
+        zonas: 1,
+        cronograma_presentaciones: 1
+    }
+).pretty();
