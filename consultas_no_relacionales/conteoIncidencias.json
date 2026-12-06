@@ -1,0 +1,10 @@
+db.incidencias_operativas.aggregate([ 
+{ 
+$group: { 
+_id: { 
+estado: "estadoactual",tipo:"tipo_incidencia" }, 
+total_incidencias: { $sum: 1 } } }, 
+{ $sort:
+ { total_incidencias: -1 } 
+} 
+]); 
